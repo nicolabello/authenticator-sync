@@ -16,6 +16,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # to post the preview comment
     steps:
       - uses: actions/checkout@v4
 
@@ -64,6 +67,8 @@ jobs:
           DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
           ALIAS_URL: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
           ENVIRONMENT: ${{ github.ref_name == 'main' && 'Production' || 'Preview' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           icon() {
             case "$1" in
@@ -95,4 +100,24 @@ jobs:
             elif [ "$DEPLOY" != "failure" ]; then
               echo "Not deployed: a check failed, or this is a pull request from a fork."
             fi
-          } >> "$GITHUB_STEP_SUMMARY"
+            echo
+            echo "[Workflow run]($RUN_URL) · commit \`${SHA:0:7}\`"
+          } > summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      # One comment per PR, edited in place on every push. Fork PRs can't write comments.
+      - name: Comment on pull request
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          marker='<!-- cloudflare-pages-deploy -->'
+          body="$(printf '%s\n\n' "$marker"; cat summary.md)"
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
