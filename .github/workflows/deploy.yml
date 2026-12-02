@@ -16,8 +16,6 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # Pull requests from forks don't get secrets, so skip deploying them.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
       - uses: actions/checkout@v4
 
@@ -26,19 +24,75 @@ jobs:
           node-version: 24
           cache: npm
 
-      - run: npm ci
+      - id: install
+        run: npm ci
 
-      - run: npm run lint
+      # Each check runs even if an earlier one failed, so the summary reports all of them.
+      - id: lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
 
-      - run: npm test
+      - id: test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
 
-      - run: npm run build
+      - id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
 
+      # Only after every check passed.
       # main -> production (authenticator-sync.pages.dev);
       # any other branch / PR -> preview (<branch>.authenticator-sync.pages.dev).
-      - name: Deploy
+      # Pull requests from forks don't get secrets, so they are checked but not deployed.
+      - id: deploy
+        name: Deploy
+        if: ${{ success() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=authenticator-sync --branch=${{ github.head_ref || github.ref_name }}
+
+      - name: Summary
+        if: ${{ always() }}
+        env:
+          INSTALL: ${{ steps.install.outcome }}
+          LINT: ${{ steps.lint.outcome }}
+          TEST: ${{ steps.test.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          DEPLOY: ${{ steps.deploy.outcome }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
+          ALIAS_URL: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+          ENVIRONMENT: ${{ github.ref_name == 'main' && 'Production' || 'Preview' }}
+        run: |
+          icon() {
+            case "$1" in
+              success) echo "✅ Passed" ;;
+              failure) echo "❌ Failed" ;;
+              cancelled) echo "🚫 Cancelled" ;;
+              *) echo "⏭️ Skipped" ;;
+            esac
+          }
+          {
+            echo "## Checks and deployment"
+            echo
+            echo "| Step | Result |"
+            echo "|---|---|"
+            echo "| Install | $(icon "$INSTALL") |"
+            echo "| Lint | $(icon "$LINT") |"
+            echo "| Tests | $(icon "$TEST") |"
+            echo "| Build | $(icon "$BUILD") |"
+            echo "| Deploy ($ENVIRONMENT) | $(icon "$DEPLOY") |"
+            echo
+            if [ "$DEPLOY" = "success" ]; then
+              if [ "$ENVIRONMENT" = "Production" ]; then
+                echo "**Live at:** https://authenticator-sync.pages.dev"
+              else
+                echo "**Preview:** ${ALIAS_URL:-$DEPLOY_URL}"
+              fi
+              echo
+              echo "This deployment: $DEPLOY_URL"
+            elif [ "$DEPLOY" != "failure" ]; then
+              echo "Not deployed: a check failed, or this is a pull request from a fork."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
