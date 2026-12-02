@@ -102,6 +102,8 @@ export class WebcamScanner {
       this.busy = true;
       this.scanFrame()
         .then((texts) => texts.forEach((text) => this.onResult(text)))
+        // A failed frame is just skipped; the next tick scans again.
+        .catch(() => {})
         .finally(() => (this.busy = false));
     };
     this.raf = requestAnimationFrame(tick);

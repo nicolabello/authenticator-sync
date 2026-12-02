@@ -1,5 +1,5 @@
 type Child = Node | string | number | null | undefined | false;
-type Props = Record<string, unknown>;
+type Props = Record<string, string | number | boolean | null | undefined | ((ev: Event) => void)>;
 
 /**
  * Tiny element builder. Keys that exist as element properties (value, checked, hidden…) are
