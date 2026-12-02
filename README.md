@@ -85,6 +85,7 @@ The same headers are defined once in `vite.config.ts` (`SECURITY_HEADERS`). They
 | `npm run test:coverage` | Runs the tests and reports line and branch coverage of `src/core`. |
 | `npm run test:mutation` | Mutation testing of `src/core` with StrykerJS (about 30s). HTML report in `reports/mutation/`. |
 | `npm run typecheck` | Type-checks without building. |
+| `npm run lint` | Lints with Oxlint, including type-aware rules. Any finding fails, as in CI. |
 
 ## Develop
 
