@@ -54,31 +54,45 @@ export function parseOtpauthUri(uri: string): OtpEntry {
   const encoder = params.get('encoder');
   if (encoder) throw new Error(`Unsupported account type "${encoder}" (e.g. Steam) — not standard TOTP`);
 
-  const secretStr = params.get('secret');
-  if (!secretStr) throw new Error('Missing secret');
-  const secret = base32Decode(secretStr);
+  return makeEntry({
+    type,
+    secret: params.get('secret'),
+    issuer: params.get('issuer')?.trim() || prefix,
+    name,
+    algorithm: params.get('algorithm'),
+    digits: params.has('digits') ? Number(params.get('digits')) : undefined,
+    period: params.has('period') ? Number(params.get('period')) : undefined,
+    counter: params.has('counter') ? Number(params.get('counter')) : undefined,
+  });
+}
+
+export interface RawEntry {
+  type: OtpType;
+  /** Base32 secret. */
+  secret: string | undefined;
+  issuer: string;
+  name: string;
+  algorithm?: string;
+  digits?: number;
+  period?: number;
+  counter?: number;
+}
+
+/** Validate loosely-typed account fields (from a URI or a JSON backup) and apply the defaults. */
+export function makeEntry(raw: RawEntry): OtpEntry {
+  if (!raw.secret) throw new Error('Missing secret');
+  const secret = base32Decode(raw.secret);
   if (secret.length === 0) throw new Error('Empty secret');
 
-  const algorithm = (params.get('algorithm') ?? 'SHA1').toUpperCase().replace('-', '') as Algorithm;
+  const algorithm = (raw.algorithm ?? 'SHA1').toUpperCase().replace('-', '') as Algorithm;
   if (!ALGORITHMS.includes(algorithm)) throw new Error(`Unsupported algorithm "${algorithm}"`);
 
-  const digits = params.has('digits') ? Number(params.get('digits')) : 6;
-  const period = params.has('period') ? Number(params.get('period')) : 30;
-  const counter = params.has('counter') ? Number(params.get('counter')) : 0;
+  const { digits = 6, period = 30, counter = 0 } = raw;
   if (!Number.isInteger(digits) || digits < 1 || digits > 10) throw new Error('Invalid digits');
   if (!Number.isInteger(period) || period < 1) throw new Error('Invalid period');
   if (!Number.isInteger(counter) || counter < 0) throw new Error('Invalid counter');
 
-  return {
-    secret,
-    issuer: params.get('issuer')?.trim() || prefix,
-    name,
-    algorithm,
-    digits,
-    period,
-    type,
-    counter,
-  };
+  return { secret, issuer: raw.issuer, name: raw.name, algorithm, digits, period, type: raw.type, counter };
 }
 
 /** Build an `otpauth://` URI in the same shape the Chrome Authenticator extension exports. */

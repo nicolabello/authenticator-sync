@@ -1,3 +1,4 @@
+import { isJsonBackup, parseJsonBackup } from './jsonbackup';
 import { isMigrationUri, parseMigrationUri } from './migration';
 import { accountLabel, parseOtpauthUri } from './otpauth';
 import { accountKey, type Store } from './store';
@@ -34,27 +35,38 @@ export function ingestQrText(store: Store, text: string, source: SourceKind): In
 }
 
 /**
- * Handle a block of text: otpauth:// lines become one item for `source` (replacing any
- * previous item with the same id); otpauth-migration:// lines are treated as GA batches.
+ * Handle a block of text: a JSON backup, or otpauth:// lines. Its accounts become one item for
+ * `source` (replacing any previous item with the same id); otpauth-migration:// lines are
+ * treated as GA batches.
  */
 export function ingestTextBlock(store: Store, text: string, source: SourceKind, id: string, label: string): IngestResult {
   const result: IngestResult = { accounts: 0, batches: 0, errors: [] };
   const entries: OtpEntry[] = [];
-  text.split(/\r?\n/).forEach((raw, i) => {
-    const line = raw.trim();
-    if (!line) return;
+  if (isJsonBackup(text)) {
     try {
-      if (isMigrationUri(line)) {
-        const r = ingestMigration(store, line);
-        result.accounts += r.accounts;
-        result.batches += 1;
-      } else {
-        entries.push(parseOtpauthUri(line));
-      }
+      const backup = parseJsonBackup(text);
+      entries.push(...backup.entries);
+      result.errors.push(...backup.errors);
     } catch (err) {
-      result.errors.push(`Line ${i + 1}: ${(err as Error).message}`);
+      result.errors.push((err as Error).message);
     }
-  });
+  } else {
+    text.split(/\r?\n/).forEach((raw, i) => {
+      const line = raw.trim();
+      if (!line) return;
+      try {
+        if (isMigrationUri(line)) {
+          const r = ingestMigration(store, line);
+          result.accounts += r.accounts;
+          result.batches += 1;
+        } else {
+          entries.push(parseOtpauthUri(line));
+        }
+      } catch (err) {
+        result.errors.push(`Line ${i + 1}: ${(err as Error).message}`);
+      }
+    });
+  }
   if (entries.length) {
     store.upsertItem({ id, source, label, entries });
     result.accounts += entries.length;

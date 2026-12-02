@@ -48,13 +48,13 @@
           <article class="card" id="source-ext" data-source="ext">
             <h3>Chrome Authenticator extension</h3>
             <ol class="steps hint">
-              <li>In the extension: open the menu → <em>Backup → Download backup file</em> (the plain-text one).</li>
-              <li>Drop that <code>.txt</code> file here. Single-account QR images work too.</li>
+              <li>In the extension: open the menu → <em>Backup → Download backup file</em> (plain-text or JSON).</li>
+              <li>Drop that <code>.txt</code> or <code>.json</code> file here. Single-account QR images work too.</li>
             </ol>
             <div class="dropzone" tabindex="-1">
               <label class="button">
                 Choose backup file or QR images…
-                <input type="file" accept=".txt,text/plain,image/*" multiple class="visually-hidden" data-role="files" />
+                <input type="file" accept=".txt,text/plain,.json,application/json,image/*" multiple class="visually-hidden" data-role="files" />
               </label>
               <button type="button" data-role="webcam">Scan with webcam</button>
               <span class="hint">or drop files here</span>
