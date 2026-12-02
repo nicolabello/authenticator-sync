@@ -4,8 +4,8 @@ import { SOURCE_LABEL, type SourceKind } from '../core/types';
 import { $, h, toast } from './dom';
 import { decodeQrImage, WebcamScanner } from './qr';
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
+function plural(n: number, word: string, many = `${word}s`): string {
+  return `${n} ${n === 1 ? word : many}`;
 }
 
 /** Load dropped/picked files, then report once (a toast per file would overwrite each other). */
@@ -26,7 +26,7 @@ async function handleFiles(store: Store, source: SourceKind, files: FileList | F
       } else {
         const r = ingestTextBlock(store, await file.text(), source, `${source}:file:${file.name}`, file.name);
         if (!r.accounts) problems.push(`${file.name}: no accounts found${r.errors[0] ? ` (${r.errors[0]})` : ''}`);
-        else if (r.errors.length) problems.push(`${file.name}: skipped ${plural(r.errors.length, 'line')} — ${r.errors[0]}`);
+        else if (r.errors.length) problems.push(`${file.name}: skipped ${plural(r.errors.length, 'entry', 'entries')} — ${r.errors[0]}`);
         results.push(r);
       }
       const n = results.reduce((sum, r) => sum + r.accounts, 0);
@@ -133,7 +133,7 @@ export function setupInputs(store: Store): void {
       if (!paste.value.trim()) return toast('Nothing to load — paste something first.', 'error');
       const r = ingestTextBlock(store, paste.value, source, `${source}:paste`, 'Pasted text');
       if (!r.accounts) return toast(`No accounts found${r.errors[0] ? ` — ${r.errors[0]}` : ''}.`, 'error');
-      toast(`Loaded ${plural(r.accounts, 'account')}.${r.errors.length ? ` Skipped ${plural(r.errors.length, 'line')} — ${r.errors[0]}` : ''}`, r.errors.length ? 'error' : 'info');
+      toast(`Loaded ${plural(r.accounts, 'account')}.${r.errors.length ? ` Skipped ${plural(r.errors.length, 'entry', 'entries')} — ${r.errors[0]}` : ''}`, r.errors.length ? 'error' : 'info');
       paste.value = '';
     });
 

@@ -94,4 +94,23 @@ describe('ingestTextBlock', () => {
     expect(ingestTextBlock(s, '\n  \n', 'ext', 'x', 'x')).toEqual({ accounts: 0, batches: 0, errors: [] });
     expect(s.getItems()).toEqual([]);
   });
+
+  it('loads a JSON backup as one item and reports skipped accounts', () => {
+    const s = new Store();
+    const json = JSON.stringify({
+      version: '2.0',
+      accounts: [
+        { issuer: 'ExampleCo', name: 'alice@example.com', secret: 'JBSWY3DPEHPK3PXP', algorithm: 'SHA1', digits: 6, period: 30 },
+        { issuer: 'Bad', name: 'x', secret: '' },
+      ],
+    });
+    expect(ingestTextBlock(s, `\n${json}`, 'ext', 'f', 'backup.json')).toEqual({ accounts: 1, batches: 0, errors: ['Account 2 (Bad: x): Missing secret'] });
+    expect(s.getItems()).toEqual([{ id: 'f', source: 'ext', label: 'backup.json', entries: [ext[0]] }]);
+  });
+
+  it('reports unreadable JSON without adding anything', () => {
+    const s = new Store();
+    expect(ingestTextBlock(s, '{"accounts": [', 'ext', 'f', 'f')).toEqual({ accounts: 0, batches: 0, errors: ['Not valid JSON'] });
+    expect(s.getItems()).toEqual([]);
+  });
 });

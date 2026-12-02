@@ -6,6 +6,10 @@ Everything runs in the browser tab. There's no backend and no network access (th
 
 ## Run it
 
+Open **https://authenticator-sync.pages.dev/**. The page is served from there, but your accounts never leave the tab.
+
+To run it locally instead:
+
 ```sh
 npm install
 npm start
@@ -19,9 +23,9 @@ Running it locally like this is the recommended way to use it. See [Security](#s
 
 1. **Load** one or both sources.
    - **Google Authenticator:** Transfer accounts → Export accounts. Screenshot every QR code and drop the images in, or scan them with the webcam. You can also paste `otpauth-migration://` links.
-   - **Chrome extension:** the plain-text backup (one `otpauth://` link per line), or single-account QR images.
+   - **Chrome extension:** the plain-text backup (one `otpauth://` link per line), a JSON backup (authenticator.cc's `authenticator.json`, or the `{ "version": "2.0", "accounts": [...] }` layout), or single-account QR images. Password-protected JSON backups can't be read: remove the extension's password and download the backup again.
    - Loading the same file or QR twice replaces it rather than duplicating it. Loading a second export of the same app isn't counted as duplicates either; only copies inside a single export are.
-   - Steam accounts (`encoder=steam`) aren't standard TOTP and are skipped with a message.
+   - Steam and Battle.net accounts aren't standard TOTP and are skipped with a message.
 2. **Review.** Accounts are merged by secret, so the same secret means the same account, whatever the label says. The app flags:
    - duplicates within a source
    - different labels for the same secret
@@ -88,5 +92,5 @@ The same headers are defined once in `vite.config.ts` (`SECURITY_HEADERS`). They
 - Mutation testing fails below a 95% score. The dozen surviving mutants are equivalent: no test can tell them apart from the original, e.g. `toLowerCase` vs `toUpperCase` in a case-insensitive comparison. When a new mutant survives, add a test, unless it's equivalent too.
 
 - `src/core/` holds the format logic, with no DOM dependencies:
-  - `otpauth.ts`, `migration.ts` (Google Authenticator protobuf), `store.ts` (merge and dedupe), `totp.ts`, `ingest.ts`
+  - `otpauth.ts`, `migration.ts` (Google Authenticator protobuf), `store.ts` (merge and dedupe), `totp.ts`, `jsonbackup.ts` (extension JSON backup), `ingest.ts`
 - `src/ui/` holds the DOM UI.
